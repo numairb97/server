@@ -17,8 +17,13 @@ import (
 	"golang.org/x/crypto/acme/autocert"
 )
 
-// Run starts the http server and if configured a https server.
-func Run(router http.Handler, conf *config.Configuration) error {
+type SijsopHandler interface {
+	HandleConnection(conn net.Conn)
+	Close()
+}
+
+// Run starts the http server and if configured a https server and sijsop server.
+func Run(router http.Handler, conf *config.Configuration, sijsopHandler SijsopHandler) error {
 	shutdown := make(chan error)
 	go doShutdownOnSignal(shutdown)
 
@@ -27,6 +32,27 @@ func Run(router http.Handler, conf *config.Configuration) error {
 		return err
 	}
 	defer httpListener.Close()
+
+	var sijsopListener net.Listener
+	if conf.Server.Sijsop.Enabled && sijsopHandler != nil {
+		sijsopListener, err = startListening("sijsop connection", conf.Server.Sijsop.ListenAddr, conf.Server.Sijsop.Port, conf.Server.KeepAlivePeriodSeconds)
+		if err != nil {
+			return err
+		}
+		defer sijsopListener.Close()
+		defer sijsopHandler.Close()
+
+		go func() {
+			for {
+				conn, err := sijsopListener.Accept()
+				if err != nil {
+					doShutdown(shutdown, err)
+					return
+				}
+				go sijsopHandler.HandleConnection(conn)
+			}
+		}()
+	}
 
 	s := &http.Server{Handler: router}
 	if conf.Server.SSL.Enabled {

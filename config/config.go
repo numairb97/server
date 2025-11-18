@@ -35,6 +35,12 @@ type Configuration struct {
 			PingPeriodSeconds int `default:"45"`
 			AllowedOrigins    []string
 		}
+		Sijsop struct {
+			Enabled           bool   `default:"true"`
+			ListenAddr        string `default:""`
+			Port              int    `default:"8081"`
+			PingPeriodSeconds int    `default:"45"`
+		}
 		Cors struct {
 			AllowOrigins []string
 			AllowMethods []string

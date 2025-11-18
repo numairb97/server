@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gotify/location"
 	"github.com/gotify/server/v2/api"
+	"github.com/gotify/server/v2/api/sijsop"
 	"github.com/gotify/server/v2/api/stream"
 	"github.com/gotify/server/v2/auth"
 	"github.com/gotify/server/v2/config"
@@ -23,8 +24,20 @@ import (
 	"github.com/gotify/server/v2/ui"
 )
 
+type notificationMultiplexer struct {
+	streamHandler *stream.API
+	sijsopHandler *sijsop.API
+}
+
+func (n *notificationMultiplexer) Notify(userID uint, message *model.MessageExternal) {
+	n.streamHandler.Notify(userID, message)
+	if n.sijsopHandler != nil {
+		n.sijsopHandler.Notify(userID, message)
+	}
+}
+
 // Create creates the gin engine with all routes.
-func Create(db *database.GormDatabase, vInfo *model.VersionInfo, conf *config.Configuration) (*gin.Engine, func()) {
+func Create(db *database.GormDatabase, vInfo *model.VersionInfo, conf *config.Configuration) (*gin.Engine, func(), *sijsop.API) {
 	g := gin.New()
 
 	g.RemoteIPHeaders = []string{"X-Forwarded-For"}
@@ -73,8 +86,20 @@ func Create(db *database.GormDatabase, vInfo *model.VersionInfo, conf *config.Co
 			db.UpdateClientTokensLastUsed(connectedTokens, &now)
 		}
 	}()
+
+	var sijsopHandler *sijsop.API
+	if conf.Server.Sijsop.Enabled {
+		sijsopHandler = sijsop.New(
+			time.Duration(conf.Server.Sijsop.PingPeriodSeconds)*time.Second, 15*time.Second, db)
+	}
+
+	notifier := &notificationMultiplexer{
+		streamHandler: streamHandler,
+		sijsopHandler: sijsopHandler,
+	}
+
 	authentication := auth.Auth{DB: db}
-	messageHandler := api.MessageAPI{Notifier: streamHandler, DB: db}
+	messageHandler := api.MessageAPI{Notifier: notifier, DB: db}
 	healthHandler := api.HealthAPI{DB: db}
 	clientHandler := api.ClientAPI{
 		DB:            db,
@@ -88,17 +113,20 @@ func Create(db *database.GormDatabase, vInfo *model.VersionInfo, conf *config.Co
 	userChangeNotifier := new(api.UserChangeNotifier)
 	userHandler := api.UserAPI{DB: db, PasswordStrength: conf.PassStrength, UserChangeNotifier: userChangeNotifier, Registration: conf.Registration}
 
-	pluginManager, err := plugin.NewManager(db, conf.PluginsDir, g.Group("/plugin/:id/custom/"), streamHandler)
+	pluginManager, err := plugin.NewManager(db, conf.PluginsDir, g.Group("/plugin/:id/custom/"), notifier)
 	if err != nil {
 		panic(err)
 	}
 	pluginHandler := api.PluginAPI{
 		Manager:  pluginManager,
-		Notifier: streamHandler,
+		Notifier: notifier,
 		DB:       db,
 	}
 
 	userChangeNotifier.OnUserDeleted(streamHandler.NotifyDeletedUser)
+	if sijsopHandler != nil {
+		userChangeNotifier.OnUserDeleted(sijsopHandler.NotifyDeletedUser)
+	}
 	userChangeNotifier.OnUserDeleted(pluginManager.RemoveUser)
 	userChangeNotifier.OnUserAdded(pluginManager.InitializeForUserID)
 
@@ -215,7 +243,7 @@ func Create(db *database.GormDatabase, vInfo *model.VersionInfo, conf *config.Co
 
 		authAdmin.POST("/:id", userHandler.UpdateUserByID)
 	}
-	return g, streamHandler.Close
+	return g, streamHandler.Close, sijsopHandler
 }
 
 var tokenRegexp = regexp.MustCompile("token=[^&]+")
