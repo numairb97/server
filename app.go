@@ -45,10 +45,10 @@ func main() {
 	}
 	defer db.Close()
 
-	engine, closeable := router.Create(db, vInfo, conf)
+	engine, closeable, sijsopHandler := router.Create(db, vInfo, conf)
 	defer closeable()
 
-	if err := runner.Run(engine, conf); err != nil {
+	if err := runner.Run(engine, conf, sijsopHandler); err != nil {
 		fmt.Println("Server error: ", err)
 		os.Exit(1)
 	}

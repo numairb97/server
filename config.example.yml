@@ -47,6 +47,11 @@ server:
     allowedorigins: # allowed origins for websocket connections (same origin is always allowed)
 #      - ".+.example.com"
 #      - "otherdomain.com"
+  sijsop:
+    enabled: true # enable sijsop TCP socket protocol
+    listenaddr: "" # the address to bind on, leave empty to bind on all addresses
+    port: 8081 # the port the sijsop TCP server will listen on
+    pingperiodseconds: 45 # the interval in which sijsop pings will be sent. Only change this value if you know what you are doing.
 
 database: # for database see (configure database section)
   dialect: sqlite3
