@@ -59,3 +59,11 @@ passstrength: 10 # the bcrypt password strength (higher = better but also slower
 uploadedimagesdir: data/images # the directory for storing uploaded images
 pluginsdir: data/plugins # the directory where plugin resides
 registration: false # enable registrations
+
+linkb: # Link:B Protocol (HTTP+JSON) configuration
+  enabled: true # enable Link:B protocol endpoints at /b/v1
+  routeprefix: "/b" # the route prefix for Link:B endpoints
+  versionpath: "/v1" # the version path for Link:B endpoints
+  idprefix: "bmsg_" # the prefix for Link:B message IDs
+  dedupewindowseconds: 600 # the default deduplication window in seconds (10 minutes)
+  defaultttlseconds: 0 # the default TTL for messages in seconds (0 = disabled)
