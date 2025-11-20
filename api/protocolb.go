@@ -49,12 +49,6 @@ func (a *ProtocolBAPI) RequireBApiKey() gin.HandlerFunc {
 			return
 		}
 
-		if len(apiKey) < 40 {
-			respondWithProtocolBError(ctx, 401, "auth.invalid", "Invalid B-Api-Key format", nil)
-			ctx.Abort()
-			return
-		}
-
 		app, err := a.DB.GetApplicationByToken(apiKey)
 		if err != nil {
 			respondWithProtocolBError(ctx, 500, "internal", "Internal server error", nil)
