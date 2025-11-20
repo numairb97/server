@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gotify/location"
 	"github.com/gotify/server/v2/api"
+	"github.com/gotify/server/v2/api/linkb"
 	"github.com/gotify/server/v2/api/stream"
 	"github.com/gotify/server/v2/auth"
 	"github.com/gotify/server/v2/config"
@@ -101,6 +102,13 @@ func Create(db *database.GormDatabase, vInfo *model.VersionInfo, conf *config.Co
 	userChangeNotifier.OnUserDeleted(streamHandler.NotifyDeletedUser)
 	userChangeNotifier.OnUserDeleted(pluginManager.RemoveUser)
 	userChangeNotifier.OnUserAdded(pluginManager.InitializeForUserID)
+
+	var linkbMessageHandler *linkb.MessageHandler
+	var linkbHealthHandler *linkb.HealthHandler
+	if conf.LinkB.Enabled {
+		linkbMessageHandler = linkb.NewMessageHandler(db, streamHandler, conf.LinkB.IDPrefix, conf.LinkB.DedupeWindowSeconds)
+		linkbHealthHandler = linkb.NewHealthHandler()
+	}
 
 	ui.Register(g, *vInfo, conf.Registration)
 
@@ -215,6 +223,21 @@ func Create(db *database.GormDatabase, vInfo *model.VersionInfo, conf *config.Co
 
 		authAdmin.POST("/:id", userHandler.UpdateUserByID)
 	}
+
+	if conf.LinkB.Enabled {
+		bGroup := g.Group(conf.LinkB.RoutePrefix)
+		bGroup.Use(linkb.BRequestID())
+
+		bGroup.GET("/health", linkbHealthHandler.GetHealth)
+
+		v1Group := bGroup.Group(conf.LinkB.VersionPath)
+		v1Group.Use(linkb.LinkBAuth(db))
+		{
+			v1Group.POST("/messages", linkbMessageHandler.CreateMessage)
+			v1Group.GET("/messages/:id", linkbMessageHandler.GetMessage)
+		}
+	}
+
 	return g, streamHandler.Close
 }
 

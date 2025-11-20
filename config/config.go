@@ -55,6 +55,14 @@ type Configuration struct {
 	UploadedImagesDir string `default:"data/images"`
 	PluginsDir        string `default:"data/plugins"`
 	Registration      bool   `default:"false"`
+	LinkB             struct {
+		Enabled             bool   `default:"true"`
+		RoutePrefix         string `default:"/b"`
+		VersionPath         string `default:"/v1"`
+		IDPrefix            string `default:"bmsg_"`
+		DedupeWindowSeconds int    `default:"600"`
+		DefaultTTLSeconds   int    `default:"0"`
+	}
 }
 
 func configFiles() []string {
