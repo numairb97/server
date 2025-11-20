@@ -341,7 +341,7 @@ func generateBMessageID() string {
 func encodeBase32(timestamp int64, randomBytes []byte) string {
 	const base32Chars = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
-	result := make([]byte, 26)
+	result := make([]byte, 20)
 	ts := uint64(timestamp)
 	for i := 9; i >= 0; i-- {
 		result[i] = base32Chars[ts&0x1F]
