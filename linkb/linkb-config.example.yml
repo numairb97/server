@@ -1,0 +1,19 @@
+# Link-B Translator Service Configuration Example
+# Copy this file to linkb-config.yml and adjust the values
+
+server:
+  # Listen address (empty string means all interfaces)
+  listenaddr: ""
+  # Port to listen on
+  port: "8081"
+
+database:
+  # Path to SQLite database file
+  path: "linkb.db"
+
+upstream:
+  # URL of the upstream Gotify server (Protocol A)
+  # Example: http://localhost:80 or https://gotify.example.com
+  url: "http://localhost:80"
+  # Timeout for upstream requests in seconds
+  timeout: 30
