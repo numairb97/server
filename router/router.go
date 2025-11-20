@@ -87,6 +87,7 @@ func Create(db *database.GormDatabase, vInfo *model.VersionInfo, conf *config.Co
 	}
 	userChangeNotifier := new(api.UserChangeNotifier)
 	userHandler := api.UserAPI{DB: db, PasswordStrength: conf.PassStrength, UserChangeNotifier: userChangeNotifier, Registration: conf.Registration}
+	protocolBHandler := api.ProtocolBAPI{DB: db, Notifier: streamHandler, StartTime: time.Now()}
 
 	pluginManager, err := plugin.NewManager(db, conf.PluginsDir, g.Group("/plugin/:id/custom/"), streamHandler)
 	if err != nil {
@@ -109,6 +110,14 @@ func Create(db *database.GormDatabase, vInfo *model.VersionInfo, conf *config.Co
 	g.StaticFS("/image", &onlyImageFS{inner: gin.Dir(conf.UploadedImagesDir, false)})
 
 	g.GET("/docs", docs.UI)
+
+	g.GET("/b/health", protocolBHandler.Health)
+	protocolBRoutes := g.Group("/b/v1")
+	{
+		protocolBRoutes.Use(api.BRequestIDMiddleware())
+		protocolBRoutes.POST("/messages", protocolBHandler.RequireBApiKey(), protocolBHandler.CreateMessage)
+		protocolBRoutes.GET("/messages/:id", protocolBHandler.RequireBApiKey(), protocolBHandler.GetMessage)
+	}
 
 	g.Use(func(ctx *gin.Context) {
 		ctx.Header("Content-Type", "application/json")
