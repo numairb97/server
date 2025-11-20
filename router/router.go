@@ -87,6 +87,7 @@ func Create(db *database.GormDatabase, vInfo *model.VersionInfo, conf *config.Co
 	}
 	userChangeNotifier := new(api.UserChangeNotifier)
 	userHandler := api.UserAPI{DB: db, PasswordStrength: conf.PassStrength, UserChangeNotifier: userChangeNotifier, Registration: conf.Registration}
+	linkBHandler := api.LinkBAPI{DB: db, Notifier: streamHandler, StartTime: time.Now()}
 
 	pluginManager, err := plugin.NewManager(db, conf.PluginsDir, g.Group("/plugin/:id/custom/"), streamHandler)
 	if err != nil {
@@ -215,6 +216,18 @@ func Create(db *database.GormDatabase, vInfo *model.VersionInfo, conf *config.Co
 
 		authAdmin.POST("/:id", userHandler.UpdateUserByID)
 	}
+
+	g.GET("/b/health", auth.BRequestIDMiddleware(), linkBHandler.GetBHealth)
+
+	linkBRoutes := g.Group("/b/v1")
+	{
+		linkBRoutes.Use(auth.BRequestIDMiddleware())
+		linkBRoutes.Use(authentication.RequireBAPIKey())
+
+		linkBRoutes.POST("/messages", linkBHandler.CreateBMessage)
+		linkBRoutes.GET("/messages/:id", linkBHandler.GetBMessage)
+	}
+
 	return g, streamHandler.Close
 }
 
